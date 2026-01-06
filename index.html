@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>喵喵排程小助手</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --bg-day: linear-gradient(180deg, #A2D2FF 0%, #E7F3FF 100%);
+            --bg-night: linear-gradient(180deg, #2B2D42 0%, #14213D 100%);
+            --card-bg: rgba(255, 255, 255, 0.9);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Quicksand', 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+            transition: background 1s ease;
+        }
+
+        /* 背景天體設定 */
+        .sky-object {
+            position: absolute;
+            top: 50px;
+            right: 10%;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            transition: all 1s ease;
+            animation: float 4s ease-in-out infinite;
+        }
+
+        .sun {
+            background: #FFD166;
+            box-shadow: 0 0 50px #FFD166;
+            display: block;
+        }
+
+        .moon {
+            background: #FFF;
+            box-shadow: 0 0 30px #FFF;
+            display: none;
+        }
+
+        /* 介面容器 */
+        .container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 100px;
+        }
+
+        .todo-card {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 350px;
+            border: 4px solid #FFC8DD;
+        }
+
+        h1 { color: #FF85A1; text-align: center; margin-bottom: 20px; }
+
+        .task-item {
+            background: white;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 2px solid #F1F1F1;
+            transition: 0.3s;
+        }
+
+        .btn-done {
+            background: #BDE0FE;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .btn-done:hover { background: #A2D2FF; }
+
+        /* 貓咪助手 */
+        .cat-assistant {
+            position: fixed;
+            bottom: 20px;
+            right: 40px;
+            width: 120px;
+            cursor: pointer;
+            z-index: 100;
+        }
+
+        .cat-speech {
+            position: absolute;
+            bottom: 130px;
+            right: 20px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            display: none;
+            font-weight: bold;
+            color: #555;
+            white-space: nowrap;
+        }
+
+        .cat-speech::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            right: 30px;
+            border-width: 10px 10px 0;
+            border-style: solid;
+            border-color: white transparent transparent;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+
+        /* 夜間模式樣式 */
+        body.night-mode { background: var(--bg-night); }
+        body.day-mode { background: var(--bg-day); }
+        body.night-mode .sun { display: none; }
+        body.night-mode .moon { display: block; }
+        body.night-mode .todo-card { border-color: #A2D2FF; }
+    </style>
+</head>
+<body class="day-mode">
+
+    <div id="sky-icon" class="sky-object sun"></div>
+    <div id="moon-icon" class="sky-object moon"></div>
+
+    <div class="container">
+        <div class="todo-card">
+            <h1>🐾 今日小任務</h1>
+            <div id="task-list">
+                <div class="task-item">
+                    <span>餵貓咪吃罐罐</span>
+                    <button class="btn-done" onclick="completeTask(this)">完成</button>
+                </div>
+                <div class="task-item">
+                    <span>整理房間 (喵～)</span>
+                    <button class="btn-done" onclick="completeTask(this)">完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cat-assistant" onclick="catMeow()">
+        <div id="speech" class="cat-speech">你超棒！喵～🐾</div>
+        <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="100" cy="120" r="60" fill="#FFF" stroke="#DDD" stroke-width="2"/>
+            <path d="M60 80 L40 40 L90 70 Z" fill="#FFF" stroke="#DDD" />
+            <path d="M140 80 L160 40 L110 70 Z" fill="#FFF" stroke="#DDD" />
+            <circle cx="80" cy="110" r="5" fill="#333"/>
+            <circle cx="120" cy="110" r="5" fill="#333"/>
+            <path d="M90 130 Q100 140 110 130" fill="none" stroke="#333" stroke-width="3"/>
+        </svg>
+    </div>
+
+    <script>
+        // 1. 自動晝夜檢查
+        function checkTime() {
+            const hour = new Date().getHours();
+            const body = document.body;
+            if (hour >= 6 && hour < 18) {
+                body.className = 'day-mode';
+            } else {
+                body.className = 'night-mode';
+            }
+        }
+        checkTime();
+
+        // 2. 完成任務與獎勵
+        function completeTask(btn) {
+            // 噴灑五彩紙屑
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: ['#FFC8DD', '#A2D2FF', '#FFD166']
+            });
+
+            // 貓咪鼓勵
+            const speech = document.getElementById('speech');
+            speech.style.display = 'block';
+            
+            // 移除任務項
+            const item = btn.parentElement;
+            item.style.opacity = '0.5';
+            btn.disabled = true;
+            btn.innerText = '✨';
+
+            setTimeout(() => {
+                speech.style.display = 'none';
+            }, 3000);
+        }
+
+        // 3. 點擊貓咪互動
+        function catMeow() {
+            const speech = document.getElementById('speech');
+            speech.innerText = "主人加油喵！";
+            speech.style.display = 'block';
+            setTimeout(() => { speech.style.display = 'none'; }, 2000);
+        }
+    </script>
+</body>
+</html>
